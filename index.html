@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>颱風最大潛勢強度 Hurricane Potential Intensity</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Noto Sans TC",sans-serif;background:#07111f;color:#e8f1fb;line-height:1.55}
+header{padding:28px 18px 10px;max-width:1120px;margin:auto}h1{margin:0;font-size:clamp(26px,5vw,42px)}h1 span{color:#ffb454}
+.sub{color:#a9c2da;max-width:820px}.warn{background:#3a2407;border:1px solid #a86a12;color:#ffd9a0;border-radius:12px;padding:10px 14px;max-width:1120px;margin:12px auto}
+main{max-width:1120px;margin:auto;padding:8px 18px 30px;display:grid;grid-template-columns:340px 1fr;gap:16px}
+@media(max-width:820px){main{grid-template-columns:1fr}}
+.card{background:#0d1d33;border:1px solid #1e3a5c;border-radius:16px;padding:16px}h2{font-size:18px;margin:0 0 12px;color:#9fd0ff}
+label{display:block;font-size:14px;margin:13px 0 3px}label b{float:right;color:#ffb454}
+input[type=range]{width:100%;accent-color:#ff8c42}select,button{background:#132c4c;color:#e8f1fb;border:1px solid #2b5280;border-radius:9px;padding:8px 10px;width:100%}
+.presets{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.presets button{cursor:pointer}
+.big{font-size:52px;font-weight:800;color:#ffb454;line-height:1}.big small{font-size:18px;color:#a9c2da}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-top:14px}
+.stat{background:#0a1729;border:1px solid #1c3555;border-radius:12px;padding:10px}.stat div{font-size:22px;font-weight:700}.stat span{font-size:12px;color:#93aec9}
+canvas{width:100%;height:auto;background:#081426;border-radius:12px;border:1px solid #1c3555}
+.eq{font-family:ui-monospace,monospace;background:#081426;border-radius:10px;padding:12px;overflow-x:auto;white-space:nowrap;color:#bfe3ff}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{border-bottom:1px solid #1c3555;padding:5px;text-align:right}td:first-child,th:first-child{text-align:left}
+footer{max-width:1120px;margin:auto;padding:0 18px 34px;color:#7f99b4;font-size:13px}.note{color:#93aec9;font-size:13px}
+</style></head><body>
+<header><h1>🌀 颱風最大潛勢強度 <span>Hurricane Potential Intensity</span></h1>
+<p class="sub">依 Emanuel 潛勢強度（PI）理論：颱風被視為以海面為熱源、對流層頂流出層為冷源的 Carnot 熱機。給定海溫（SST）與大氣溫度廓線，迭代求解隱式 PI 方程與流出溫度，得到該環境下颱風強度的<b>理論上限</b>。</p></header>
+<div class="warn" style="margin-left:18px;margin-right:18px">⚠️ 理論上限，非預報：PI 是理想化穩態理論給出的上限，實際颱風受風切、海水熱含量、陸地與內部動力限制，通常達不到 PI。本頁為教學模型，廓線為示意範例。</div>
+<main>
+<section class="card"><h2>環境參數（示意廓線）</h2>
+<label>海面溫度 SST <b id="v-sst"></b></label><input id="sst" type="range" min="20" max="34" step="0.1" value="28.5">
+<label>邊界層相對濕度 <b id="v-rh"></b></label><input id="rh" type="range" min="55" max="98" step="1" value="80">
+<label>焓／拖曳係數比 C<sub>k</sub>/C<sub>D</sub> <b id="v-ckcd"></b></label><input id="ckcd" type="range" min="0.3" max="1.4" step="0.05" value="0.6">
+<label>對流層環境遞減率 <b id="v-lapse"></b></label><input id="lapse" type="range" min="4.5" max="8.5" step="0.1" value="6.5">
+<label>對流層頂高度 <b id="v-trop"></b></label><input id="trop" type="range" min="10" max="18" step="0.5" value="15">
+<label>環境海平面氣壓 <b id="v-p0"></b></label><input id="p0" type="range" min="980" max="1025" step="1" value="1008">
+<div class="presets">
+<button data-p="warm">🌴 暖池 30.5°C</button><button data-p="typical">🌊 典型西太平洋</button>
+<button data-p="cool">🧊 涼海面 24°C</button><button data-p="dry">🏜️ 乾邊界層</button></div>
+<p class="note">環境廓線與邊界層為固定示意探空（地表氣溫 27°C）：SST 相對探空變化時，焓差 h*_s−h_b 隨之增減——這正是 PI 對 SST 高度敏感、且低 SST 時趨近於零的原因。廓線地表至對流層頂線性遞減，其上等溫。飽和氣塊沿濕絕熱上升至中性浮力層（LNB），該層氣塊溫度即流出溫度 T<sub>o</sub>。</p>
+<div class="eq">V²<sub>PI</sub> = (C<sub>k</sub>/C<sub>D</sub>) · (T<sub>s</sub>−T<sub>o</sub>)/T<sub>o</sub> · (h*<sub>s</sub> − h<sub>b</sub>)</div>
+<p class="note">h*<sub>s</sub>：SST 下飽和焓；h<sub>b</sub>：邊界層空氣焓。中心氣壓下降使 h*<sub>s</sub> 隨 V 改變，故方程為隱式——以阻尼不動點迭代同時收斂 V、中心氣壓與 T<sub>o</sub>。</p>
+</section>
+<section>
+<div class="card"><h2>潛勢強度（理論上限）</h2>
+<div class="big"><span id="vpi">–</span> <small>m/s</small></div>
+<div id="cat" style="font-size:18px;margin-top:6px"></div>
+<div class="grid">
+<div class="stat"><span>流出溫度 T<sub>o</sub></span><div id="to">–</div></div>
+<div class="stat"><span>Carnot 效率 (T<sub>s</sub>−T<sub>o</sub>)/T<sub>s</sub></span><div id="eff">–</div></div>
+<div class="stat"><span>焓差 h*<sub>s</sub>−h<sub>b</sub></span><div id="dh">–</div></div>
+<div class="stat"><span>估計中心氣壓（示意）</span><div id="pc">–</div></div>
+<div class="stat"><span>氣塊 CAPE（示意積分）</span><div id="cape">–</div></div>
+<div class="stat"><span>迭代收斂</span><div id="iter">–</div></div>
+</div></div>
+<div class="card" style="margin-top:16px"><h2>溫度廓線與濕絕熱氣塊（T–z 示意圖）</h2>
+<canvas id="profile" width="720" height="420"></canvas>
+<p class="note">藍線：環境廓線；橘線：自海面上升的飽和氣塊。兩線交會處為中性浮力層（流出層），其溫度為 T<sub>o</sub>。</p></div>
+<div class="card" style="margin-top:16px"><h2>PI 對 SST 的敏感度</h2>
+<canvas id="sweep" width="720" height="300"></canvas>
+<table id="tbl"><thead><tr><th>SST (°C)</th><th>V<sub>PI</sub> (m/s)</th><th>T<sub>o</sub> (K)</th><th>效率</th></tr></thead><tbody></tbody></table>
+</div>
+</section></main>
+<footer>免責聲明：本網站為非營利教育用途，內容為教學模型與示意範例，近似 Emanuel (1988, 1995) 潛勢強度理論（簡化廓線與係數），不構成氣象預報或防災決策依據；颱風資訊請以中央氣象署等官方機構發布為準。</footer>
+<script>
+"use strict";
+var CP=1004, LV=2.5e6, RD=287, RV=461, G=9.81;
+function satVaporPressure(Tc){return 6.112*Math.exp(17.67*Tc/(Tc+243.5));} // hPa, Bolton
+function satSpecificHumidity(Tc,p){var e=satVaporPressure(Tc);return 0.622*e/(p-0.378*e);}
+function enthalpy(Tc,q){return CP*(Tc+273.15)+LV*q;} // J/kg
+function moistLapse(Tc,p){ // K/m, saturated adiabatic
+  var T=Tc+273.15, qs=satSpecificHumidity(Tc,p);
+  var num=1+LV*qs/(RD*T), den=1+LV*LV*qs/(CP*RV*T*T);
+  return (G/CP)*(num/den);
+}
+function pressureAt(z,p0,TsurfK,lapse){ // hydrostatic approx, scale height from layer-mean T
+  var Tm=Math.max(200,TsurfK-lapse*z/2), H=RD*Tm/G; return p0*Math.exp(-z/H);
+}
+function envTemp(z,o){ // °C at height z (m)
+  var tSurf=27, zT=o.trop*1000; // fixed reference sounding (示意)
+  if(z<=zT) return tSurf-o.lapse*z/1000;
+  return tSurf-o.lapse*o.trop; // isothermal stratosphere (示意)
+}
+function liftParcel(o,pStart){
+  // integrate saturated parcel from surface; find LNB (parcel crosses env going up) & CAPE
+  var dz=50, z=0, Tp=o.sst, cape=0, lnb=null, To=null, pts=[{z:0,Tp:Tp,Te:envTemp(0,o)}];
+  var prevDiff=Tp-envTemp(0,o);
+  for(z=dz;z<=22000;z+=dz){
+    var p=pressureAt(z- dz/2,o.p0,o.sst+272.15,o.lapse/1000);
+    Tp-=moistLapse(Tp,p)*dz;
+    var Te=envTemp(z,o), diff=Tp-Te;
+    if(diff>0) cape+=G*diff/(Te+273.15)*dz;
+    pts.push({z:z,Tp:Tp,Te:Te});
+    if(prevDiff>0&&diff<=0&&z>3000){lnb=z;To=Tp+273.15;break;}
+    prevDiff=diff;
+  }
+  if(lnb===null){ // parcel never neutral: outflow at coldest parcel point reached
+    var cold=pts[pts.length-1]; lnb=cold.z; To=cold.Tp+273.15;
+  }
+  return {To:To,lnb:lnb,cape:cape,pts:pts};
+}
+function category(v){ // Saffir-Simpson by m/s
+  if(v<17.5)return"熱帶低壓等級"; if(v<33)return"熱帶風暴等級";
+  if(v<43)return"一級颶風等級"; if(v<50)return"二級颶風等級";
+  if(v<58)return"三級颶風等級（強烈）"; if(v<70)return"四級颶風等級（強烈）";
+  return"五級颶風等級（強烈）";
+}
+function potentialIntensity(o){
+  o=Object.assign({sst:28.5,rh:80,ckcd:0.6,lapse:6.5,trop:15,p0:1008},o||{});
+  var Ts=o.sst+273.15, Tb=27; // boundary-layer air from fixed sounding
+  var qb=(o.rh/100)*satSpecificHumidity(Tb,o.p0);
+  var hb=enthalpy(Tb,qb);
+  var lift=liftParcel(o,o.p0), To=lift.To;
+  var V=40, converged=false, it=0, pc=o.p0, dh=0;
+  for(it=1;it<=200;it++){
+    // central pressure from gradient-wind-ish drop dp ~ rho*V^2 (示意), feeds back into h*_s
+    pc=Math.max(850,o.p0-0.011*V*V); // hPa, rho~1.1 kg/m3 => dp(Pa)~1.1 V^2
+    var hs=enthalpy(o.sst,satSpecificHumidity(o.sst,pc));
+    dh=hs-hb;
+    var v2=o.ckcd*((Ts-To)/To)*Math.max(0,dh);
+    var Vnew=Math.sqrt(Math.max(0,v2));
+    if(Math.abs(Vnew-V)<1e-4){V=Vnew;converged=true;break;}
+    V=V+0.5*(Vnew-V); // damped fixed point
+  }
+  pc=Math.max(850,o.p0-0.011*V*V);
+  return {V:V,To:To,lnb:lift.lnb,cape:lift.cape,efficiency:(Ts-To)/Ts,
+    dh:dh,pc:pc,iterations:it,converged:converged,category:category(V),pts:lift.pts,opts:o};
+}
+function $(id){return document.getElementById(id);}
+function readOpts(){return{sst:+$("sst").value,rh:+$("rh").value,ckcd:+$("ckcd").value,
+  lapse:+$("lapse").value,trop:+$("trop").value,p0:+$("p0").value};}
+function drawProfile(r){
+  var c=$("profile"); if(!c||!c.getContext)return; var x=c.getContext("2d"); if(!x)return;
+  var W=c.width,H=c.height,L=56,R=16,T=16,B=40;
+  x.clearRect(0,0,W,H); x.font="13px system-ui";
+  var tmin=-90,tmax=35,zmax=18000;
+  function X(t){return L+(t-tmin)/(tmax-tmin)*(W-L-R);}
+  function Y(z){return H-B-z/zmax*(H-T-B);}
+  x.strokeStyle="#24466e";x.fillStyle="#93aec9";
+  for(var t=-80;t<=30;t+=20){x.beginPath();x.moveTo(X(t),T);x.lineTo(X(t),H-B);x.stroke();x.fillText(t+"°",X(t)-10,H-B+20);}
+  for(var z=0;z<=18000;z+=3000){x.beginPath();x.moveTo(L,Y(z));x.lineTo(W-R,Y(z));x.stroke();x.fillText((z/1000)+"km",8,Y(z)+4);}
+  function line(key,color){x.strokeStyle=color;x.lineWidth=2.5;x.beginPath();
+    r.pts.forEach(function(p,i){var px=X(Math.max(tmin,p[key])),py=Y(Math.min(zmax,p.z));
+      if(i===0)x.moveTo(px,py);else x.lineTo(px,py);});x.stroke();x.lineWidth=1;}
+  // env line extended
+  x.strokeStyle="#4db2ff";x.lineWidth=2.5;x.beginPath();
+  for(var zz=0;zz<=zmax;zz+=300){var px=X(Math.max(tmin,envTemp(zz,r.opts))),py=Y(zz);
+    if(zz===0)x.moveTo(px,py);else x.lineTo(px,py);}x.stroke();x.lineWidth=1;
+  line("Tp","#ffb454");
+  x.fillStyle="#ffb454";x.beginPath();x.arc(X(r.To-273.15),Y(Math.min(zmax,r.lnb)),5,0,7);x.fill();
+  x.fillText("流出層 T_o="+r.To.toFixed(0)+"K",Math.min(W-170,X(r.To-273.15)+10),Y(Math.min(zmax,r.lnb))-8);
+  x.fillStyle="#4db2ff";x.fillText("環境",W-70,Y(2000));x.fillStyle="#ffb454";x.fillText("飽和氣塊",W-95,Y(6000));
+}
+function drawSweep(o){
+  var rows=[]; for(var s=22;s<=33;s+=1){var oo=Object.assign({},o,{sst:s});rows.push({sst:s,r:potentialIntensity(oo)});}
+  var tb=$("tbl").querySelector("tbody"); tb.innerHTML=rows.filter(function(_,i){return i%2===0;})
+    .map(function(d){return"<tr><td>"+d.sst+"</td><td>"+d.r.V.toFixed(1)+"</td><td>"+d.r.To.toFixed(0)+"</td><td>"+(d.r.efficiency*100).toFixed(1)+"%</td></tr>";}).join("");
+  var c=$("sweep"); if(!c||!c.getContext)return; var x=c.getContext("2d"); if(!x)return;
+  var W=c.width,H=c.height,L=50,R=16,T=16,B=36,vmax=110;
+  x.clearRect(0,0,W,H);x.font="13px system-ui";x.strokeStyle="#24466e";x.fillStyle="#93aec9";
+  for(var v=0;v<=100;v+=25){var y=H-B-v/vmax*(H-T-B);x.beginPath();x.moveTo(L,y);x.lineTo(W-R,y);x.stroke();x.fillText(v,14,y+4);}
+  x.strokeStyle="#ffb454";x.lineWidth=2.5;x.beginPath();
+  rows.forEach(function(d,i){var px=L+(d.sst-22)/11*(W-L-R),py=H-B-d.r.V/vmax*(H-T-B);
+    if(i===0)x.moveTo(px,py);else x.lineTo(px,py);});x.stroke();x.lineWidth=1;
+  var cx=L+(o.sst-22)/11*(W-L-R);x.strokeStyle="#4db2ff";x.beginPath();x.moveTo(cx,T);x.lineTo(cx,H-B);x.stroke();
+  x.fillStyle="#93aec9";x.fillText("SST 22°C",L,H-12);x.fillText("33°C",W-56,H-12);x.fillText("V_PI (m/s)",L,14);
+  return rows;
+}
+var last=null;
+function update(){
+  var o=readOpts();
+  $("v-sst").textContent=o.sst.toFixed(1)+" °C";$("v-rh").textContent=o.rh+" %";
+  $("v-ckcd").textContent=o.ckcd.toFixed(2);$("v-lapse").textContent=o.lapse.toFixed(1)+" K/km";
+  $("v-trop").textContent=o.trop.toFixed(1)+" km";$("v-p0").textContent=o.p0+" hPa";
+  var r=potentialIntensity(o); last=r;
+  $("vpi").textContent=r.V.toFixed(1);
+  $("cat").textContent="相當於 "+r.category+"（理論上限，非預報）";
+  $("to").textContent=r.To.toFixed(0)+" K";
+  $("eff").textContent=(r.efficiency*100).toFixed(1)+" %";
+  $("dh").textContent=(r.dh/1000).toFixed(1)+" kJ/kg";
+  $("pc").textContent=r.pc.toFixed(0)+" hPa";
+  $("cape").textContent=r.cape.toFixed(0)+" J/kg";
+  $("iter").textContent=r.iterations+" 次"+(r.converged?" ✓":"（未完全收斂）");
+  drawProfile(r); drawSweep(o);
+}
+["sst","rh","ckcd","lapse","trop","p0"].forEach(function(id){$(id).addEventListener("input",update);});
+var PRESETS={warm:{sst:30.5,rh:82,ckcd:0.6,lapse:6.5,trop:16,p0:1006},
+ typical:{sst:28.5,rh:80,ckcd:0.6,lapse:6.5,trop:15,p0:1008},
+ cool:{sst:24,rh:80,ckcd:0.6,lapse:6.0,trop:13,p0:1012},
+ dry:{sst:29,rh:62,ckcd:0.6,lapse:7.0,trop:15,p0:1008}};
+document.querySelectorAll("[data-p]").forEach(function(b){b.addEventListener("click",function(){
+  var p=PRESETS[b.getAttribute("data-p")];Object.keys(p).forEach(function(k){$(k).value=p[k];});update();});});
+update();
+window.__app={satVaporPressure:satVaporPressure,satSpecificHumidity:satSpecificHumidity,
+ enthalpy:enthalpy,moistLapse:moistLapse,envTemp:envTemp,liftParcel:liftParcel,
+ potentialIntensity:potentialIntensity,category:category,getLast:function(){return last;}};
+</script></body></html>
